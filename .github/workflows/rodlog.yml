@@ -10,11 +10,32 @@ on:
       - "packages/rodlog/**"
       - ".github/workflows/rodlog.yml"
   workflow_dispatch:
+    inputs:
+      format-scope:
+        description: "Diff lines or whole repository"
+        type: choice
+        options: [diff, global]
+        default: diff
+      format-mode:
+        description: "Check or fix"
+        type: choice
+        options: [check, fix]
+        default: fix
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
+  format:
+    name: 🎨 Rod Format
+    uses: rodkisten/github/.github/workflows/format.yml@main
+    with:
+      scope: ${{ inputs.format-scope || 'diff' }}
+      mode: ${{ inputs.format-mode || 'fix' }}
+    secrets: inherit
+
   test:
     runs-on: ubuntu-latest
     defaults:
@@ -26,15 +47,6 @@ jobs:
         with:
           go-version-file: packages/rodlog/go.mod
           cache: false
-      - name: 🧹 Report Go formatting (non-blocking)
-        run: |
-          files="$(gofmt -l .)"
-          if [ -n "$files" ]; then
-            printf '::notice::Go formatting differs from gofmt; this is temporarily non-blocking.\n'
-            printf 'Unformatted Go files:\n%s\n' "$files"
-          else
-            echo 'All Go files are formatted.'
-          fi
       - name: 📦 Verify Go dependencies
         run: |
           go mod tidy
